@@ -1,0 +1,8 @@
+<resources>
+    <style name="Theme.PrivateForge" parent="Theme.Material3.DayNight.NoActionBar">
+        <item name="colorPrimary">#a78bfa</item>
+        <item name="colorOnPrimary">#1e1e1e</item>
+        <item name="android:statusBarColor">?attr/colorSurface</item>
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
+</resources>

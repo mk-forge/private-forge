@@ -1,0 +1,4 @@
+# Keep Shizuku newProcess reflection method so release build optimization doesn't remove it
+-keep class rikka.shizuku.Shizuku {
+    private static rikka.shizuku.ShizukuRemoteProcess newProcess(java.lang.String[], java.lang.String[], java.lang.String);
+}

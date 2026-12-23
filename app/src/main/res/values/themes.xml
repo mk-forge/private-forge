@@ -1,0 +1,16 @@
+<resources>
+    <style name="Theme.PrivateForge" parent="Theme.Material3.DayNight.NoActionBar">
+        <item name="colorPrimary">#8b5cf6</item>
+        <item name="colorOnPrimary">#ffffff</item>
+        <item name="android:statusBarColor">?attr/colorSurface</item>
+        <item name="android:windowLightStatusBar">true</item>
+    </style>
+
+    <style name="ButtonShape">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSizeTopRight">12dp</item>
+        <item name="cornerSizeBottomLeft">12dp</item>
+        <item name="cornerSizeTopLeft">0dp</item>
+        <item name="cornerSizeBottomRight">0dp</item>
+    </style>
+</resources>

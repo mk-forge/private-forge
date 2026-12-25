@@ -24,10 +24,16 @@ I wanted Private DNS active everywhere except on a few Wi-Fi networks where it b
 
 ## Screenshots
 
-![Inactive](https://raw.githubusercontent.com/mk-forge/private-forge/main/Screenshots/inactive.jpg)
-![Active](https://raw.githubusercontent.com/mk-forge/private-forge/main/Screenshots/active.jpg)
-![Notification](https://raw.githubusercontent.com/mk-forge/private-forge/main/Screenshots/notification.jpg)
-![DNS](https://raw.githubusercontent.com/mk-forge/private-forge/main/Screenshots/dns.jpg)
+<div class="screenshot-container">
+  <img src="https://raw.githubusercontent.com/mk-forge/private-forge/main/Screenshots/inactive.jpg" width="250" alt="Inactive"/>
+  &nbsp;&nbsp;&nbsp;&nbsp;
+  <img src="https://raw.githubusercontent.com/mk-forge/private-forge/main/Screenshots/active.jpg" width="250" alt="Active"/>
+  <br><br>
+  <img src="https://raw.githubusercontent.com/mk-forge/private-forge/main/Screenshots/notification.jpg" width="250" alt="Notification"/>
+  &nbsp;&nbsp;&nbsp;&nbsp;
+  <img src="https://raw.githubusercontent.com/mk-forge/private-forge/main/Screenshots/dns.jpg" width="250" alt="DNS"/>
+</div>
+
 
 ## Tech stack
 

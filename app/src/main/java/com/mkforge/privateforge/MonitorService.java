@@ -223,6 +223,10 @@ public class MonitorService extends Service {
         preferences.unregisterOnSharedPreferenceChangeListener(ssidListener);
     }
 
+    public String getLastSSID() {
+        return lastSSID;
+    }
+
     @Override
     public IBinder onBind(Intent intent) {
         return null;

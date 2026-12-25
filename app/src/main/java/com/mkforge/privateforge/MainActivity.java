@@ -164,6 +164,11 @@ public class MainActivity extends AppCompatActivity {
 
     private void toggleService() {
         if (preferences.getBoolean("enabled", false)) {
+            if (isOnHomeWifi()) {
+                toast("Cannot stop service on home Wi-Fi");
+                return;
+            }
+
             preferences.edit().putBoolean("enabled", false).apply();
             stopService(new Intent(this, MonitorService.class));
             refreshStatus();
@@ -202,6 +207,22 @@ public class MainActivity extends AppCompatActivity {
             .apply();
         startForegroundService(new Intent(this, MonitorService.class));
         refreshStatus();
+    }
+
+    private boolean isOnHomeWifi() {
+        if (!getSystemService(LocationManager.class).isLocationEnabled()) {
+            return true;
+        }
+
+        MonitorService monitorService = MonitorService.monitorService;
+        if (monitorService == null) return true;
+
+        String ssid = monitorService.getLastSSID();
+        if (ssid == null || ssid.equals(WifiManager.UNKNOWN_SSID)) {
+            return true;
+        }
+
+        return PrivateModule.isHomeWifi(ssid.replace("\"", ""));
     }
 
     private void addCurrentWifi() {

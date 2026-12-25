@@ -22,13 +22,6 @@ I wanted Private DNS active everywhere except on a few Wi-Fi networks where it b
 - Reverts manual Private DNS changes
 - Dark/light theme toggle
 
-## Screenshots
-
-![Inactive](https://raw.githubusercontent.com/mk-forge/private-forge/main/Screenshots/inactive.jpg)
-![Active](https://raw.githubusercontent.com/mk-forge/private-forge/main/Screenshots/active.jpg)
-![Notification](https://raw.githubusercontent.com/mk-forge/private-forge/main/Screenshots/notification.jpg)
-![DNS](https://raw.githubusercontent.com/mk-forge/private-forge/main/Screenshots/dns.jpg)
-
 ## Tech stack
 
 - **Platform:** Android 12 or higher
@@ -36,6 +29,15 @@ I wanted Private DNS active everywhere except on a few Wi-Fi networks where it b
 - **Privilege:** Shizuku
 - **Build:** Gradle
 - **Tests:** JUnit
+
+## Screenshots
+
+<div class="screenshot-container">
+  <img src="https://raw.githubusercontent.com/mk-forge/private-forge/main/Screenshots/inactive.jpg" width="250" alt="Inactive"/>
+  <img src="https://raw.githubusercontent.com/mk-forge/private-forge/main/Screenshots/active.jpg" width="250" alt="Active"/><br/>
+  <img src="https://raw.githubusercontent.com/mk-forge/private-forge/main/Screenshots/notification.jpg" width="250" alt="Notification"/>
+  <img src="https://raw.githubusercontent.com/mk-forge/private-forge/main/Screenshots/dns.jpg" width="250" alt="DNS"/>
+</div>
 
 ## Build from source
 

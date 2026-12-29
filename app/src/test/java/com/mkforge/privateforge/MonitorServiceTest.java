@@ -26,9 +26,12 @@ public class MonitorServiceTest {
     }
 
     @Test
-    public void skipsWhenLocationMissing() {
-        assertNull(MonitorService.resolvePrivateDNS(WifiManager.UNKNOWN_SSID, true, excluded));
-        assertNull(MonitorService.resolvePrivateDNS(null, true, excluded));
+    public void handlesMissingLocation() {
+        Boolean expected = Boolean.TRUE;
+        assertEquals(expected,
+            MonitorService.resolvePrivateDNS(WifiManager.UNKNOWN_SSID, true, excluded));
+        assertEquals(expected,
+            MonitorService.resolvePrivateDNS(null, true, excluded));
     }
 
     @Test
@@ -43,5 +46,12 @@ public class MonitorServiceTest {
             MonitorService.resolvePrivateDNS("Work", true, excluded));
         assertEquals(Boolean.FALSE,
             MonitorService.resolvePrivateDNS("\"Work\"", true, excluded));
+    }
+
+    @Test
+    public void handlesRawSSIDNullOnWifi() {
+        Boolean expected = Boolean.TRUE;
+        assertEquals(expected,
+            MonitorService.resolvePrivateDNS(null, true, Collections.emptySet()));
     }
 }

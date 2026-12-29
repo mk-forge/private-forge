@@ -25,6 +25,11 @@ import android.net.NetworkRequest;
 import android.graphics.Canvas;
 import androidx.annotation.NonNull;
 import android.net.NetworkCapabilities;
+import android.content.BroadcastReceiver;
+import android.content.Context;
+import android.content.IntentFilter;
+import android.location.LocationManager;
+import androidx.core.content.ContextCompat;
 
 public class MonitorService extends Service {
 
@@ -40,12 +45,14 @@ public class MonitorService extends Service {
     private volatile String lastSSID;
     private volatile boolean pendingWifiLoss;
     private SharedPreferences.OnSharedPreferenceChangeListener ssidListener;
+    private NetworkRequest request;
+    private BroadcastReceiver locationReceiver;
 
     @Override
     public void onCreate() {
         super.onCreate();
         monitorService = this;
-        preferences = getSharedPreferences("privateforge", MODE_PRIVATE);
+        preferences = PrivateModule.getPrefs(this);
         handler = new Handler(Looper.getMainLooper());
         wifiLostApply = () -> {
             pendingWifiLoss = false;
@@ -65,10 +72,28 @@ public class MonitorService extends Service {
         startForeground(1, buildNotification());
         setupMonitoring();
         setupDNSObserver();
+        locationReceiver = new BroadcastReceiver() {
+            @Override
+            public void onReceive(Context context, Intent intent) {
+                reloadWifi();
+            }
+        };
+
+        ContextCompat.registerReceiver(this, locationReceiver,
+            new IntentFilter(LocationManager.MODE_CHANGED_ACTION),
+            ContextCompat.RECEIVER_NOT_EXPORTED);
 
         if (!ShizukuUtil.hasWriteSecureSettings(this)) {
             ShizukuUtil.grantWriteSecureSettings(this, () -> applyDNS(lastSSID));
         }
+    }
+
+    private void reloadWifi() {
+        try {
+            connectivityManager.unregisterNetworkCallback(networkCallback);
+        } catch (IllegalArgumentException ignored) {}
+
+        connectivityManager.registerNetworkCallback(request, networkCallback, handler);
     }
 
     private void applyDNS(String ssid) {
@@ -87,10 +112,12 @@ public class MonitorService extends Service {
     static Boolean resolvePrivateDNS(String rawSSID, boolean onWifi, Set<String> excludedNetworks) {
         // On Wi-Fi but no location access granted
         if (onWifi && (rawSSID == null || rawSSID.equals(WifiManager.UNKNOWN_SSID))) {
-            return null;
+            return true;
         }
 
-        return rawSSID == null || !excludedNetworks.contains(rawSSID.replace("\"", ""));
+        if (rawSSID == null) return true;
+        String ssid = rawSSID.replace("\"", "");
+        return !excludedNetworks.contains(ssid) || PrivateModule.isHomeWifi(ssid);
     }
 
     private void setPrivateDNS(boolean enabled) {
@@ -127,7 +154,7 @@ public class MonitorService extends Service {
     private void setupMonitoring() {
         connectivityManager = getSystemService(ConnectivityManager.class);
 
-        NetworkRequest request = new NetworkRequest.Builder()
+        request = new NetworkRequest.Builder()
             .addTransportType(NetworkCapabilities.TRANSPORT_WIFI)
             .build();
 
@@ -161,13 +188,17 @@ public class MonitorService extends Service {
             applyDNS(null);
         }
 
-        connectivityManager.registerNetworkCallback(request, networkCallback);
+        connectivityManager.registerNetworkCallback(request, networkCallback, handler);
     }
 
     private void setupDNSObserver() {
         dnsObserver = new ContentObserver(handler) {
             @Override
             public void onChange(boolean selfChange) {
+                if (PrivateModule.shouldDisableBatterySaver()) {
+                    BatteryUtil.disableBatterySaver(MonitorService.this);
+                }
+
                 applyDNS(lastSSID);
             }
         };
@@ -177,6 +208,11 @@ public class MonitorService extends Service {
             Settings.Global.getUriFor("private_dns_mode"), true, dnsObserver);
         resolver.registerContentObserver(
             Settings.Global.getUriFor("private_dns_specifier"), true, dnsObserver);
+
+        if (PrivateModule.shouldDisableBatterySaver()) {
+            resolver.registerContentObserver(
+                Settings.Global.getUriFor("low_power"), true, dnsObserver);
+        }
     }
 
     private void createChannel() {
@@ -216,15 +252,29 @@ public class MonitorService extends Service {
         monitorService = null;
         try {
             connectivityManager.unregisterNetworkCallback(networkCallback);
-        } catch (IllegalArgumentException ignored) {}
+        } catch (Exception ignored) {}
 
-        getContentResolver().unregisterContentObserver(dnsObserver);
+        try {
+            getContentResolver().unregisterContentObserver(dnsObserver);
+        } catch (Exception ignored) {}
+
         handler.removeCallbacks(wifiLostApply);
         preferences.unregisterOnSharedPreferenceChangeListener(ssidListener);
+        try {
+            if (locationReceiver != null) unregisterReceiver(locationReceiver);
+        } catch (Exception ignored) {}
     }
 
     public String getLastSSID() {
         return lastSSID;
+    }
+
+    @Override
+    public int onStartCommand(Intent intent, int flags, int startId) {
+        if (connectivityManager == null) return START_NOT_STICKY;
+        reloadWifi();
+        applyDNS(lastSSID);
+        return START_STICKY;
     }
 
     @Override

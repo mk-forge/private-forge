@@ -47,7 +47,7 @@ class NetworkAdapter extends BaseAdapter {
                     activity.removeNetwork(position);
                 }
             });
-            
+
         return convertView;
     }
 }

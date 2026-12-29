@@ -29,7 +29,6 @@ import android.net.wifi.WifiInfo;
 import androidx.annotation.NonNull;
 import android.provider.Settings;
 import android.net.NetworkCapabilities;
-import com.mkforge.privateforge.PrivateModule;
 
 public class MainActivity extends AppCompatActivity {
 
@@ -41,6 +40,7 @@ public class MainActivity extends AppCompatActivity {
     private Button toggleButton;
     private TextView statusText;
     private boolean pendingServiceStart;
+    private boolean pendingBatterySetup;
 
     private final ActivityResultLauncher<String> permissionRequest = registerForActivityResult(
         new ActivityResultContracts.RequestPermission(), granted -> {});
@@ -49,7 +49,7 @@ public class MainActivity extends AppCompatActivity {
         new ActivityResultContracts.RequestPermission(), granted -> {
             if (!granted) {
                 if (!shouldShowRequestPermissionRationale(Manifest.permission.ACCESS_FINE_LOCATION)) {
-                    toast("Allow location in app settings");
+                    toast("Allow location permission");
                     startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
                         Uri.fromParts("package", getPackageName(), null)));
                 }
@@ -70,7 +70,7 @@ public class MainActivity extends AppCompatActivity {
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
-        preferences = getSharedPreferences("privateforge", MODE_PRIVATE);
+        preferences = PrivateModule.getPrefs(this);
         AppCompatDelegate.setDefaultNightMode(savedTheme());
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_main);
@@ -107,17 +107,32 @@ public class MainActivity extends AppCompatActivity {
         }
 
         boolean serviceEnabled = preferences.getBoolean("enabled", false);
-        boolean hasLocation = checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION)
-            == PackageManager.PERMISSION_GRANTED;
-
-        if (serviceEnabled && !hasLocation) {
-            preferences.edit().putBoolean("enabled", false).apply();
-            stopService(new Intent(this, MonitorService.class));
-            toast("Location revoked, service stopped");
-        } else if (serviceEnabled) {
+        if (serviceEnabled) {
             try {
                 startForegroundService(new Intent(this, MonitorService.class));
             } catch (Exception ignored) {}
+
+            boolean hasLocationPermission = checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION)
+                == PackageManager.PERMISSION_GRANTED;
+
+            if (!hasLocationPermission) {
+                toast("Allow location permission");
+                if (PrivateModule.isFailClosed()) {
+                    openAppSettings();
+                }
+            } else if (!getSystemService(LocationManager.class).isLocationEnabled()) {
+                toast("Turn on Location");
+                if (PrivateModule.isFailClosed()) {
+                    startActivity(new Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS));
+                }
+            } else if (PrivateModule.isFailClosed()) {
+                checkBatterySettings();
+            }
+        } else if (pendingBatterySetup) {
+            pendingBatterySetup = false;
+            if (BatteryUtil.isIgnoringBatteryOptimizations(this)) {
+                toggleService();
+            }
         }
 
         refreshStatus();
@@ -126,7 +141,7 @@ public class MainActivity extends AppCompatActivity {
     private void addSSID(String rawSSID) {
         String ssid = rawSSID == null ? "" : rawSSID.replace("\"", "");
         if (ssid.isEmpty() || ssid.equals(WifiManager.UNKNOWN_SSID)) {
-            toast("SSID unavailable, check location");
+            toast("SSID unavailable");
             return;
         }
 
@@ -170,23 +185,30 @@ public class MainActivity extends AppCompatActivity {
             }
 
             preferences.edit().putBoolean("enabled", false).apply();
-            stopService(new Intent(this, MonitorService.class));
+            try {
+                stopService(new Intent(this, MonitorService.class));
+            } catch (Exception ignored) {
+                toast("Background activity is restricted");
+            }
+
             refreshStatus();
             return;
         }
 
         String dnsHost = dnsInput.getText().toString().trim();
-        if (dnsHost.isEmpty() || !dnsHost.contains(".") || dnsHost.length() > 253) {
+        if (dnsHost.length() > 253 || !dnsHost.matches("[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}")) {
             toast("Invalid DNS hostname");
             return;
         }
 
         if (!ShizukuUtil.hasWriteSecureSettings(this)) {
             toast(ShizukuUtil.isShizukuAvailable()
-                ? "Grant Shizuku permission first"
+                ? "Grant Shizuku permission"
                 : "Shizuku not running");
             return;
         }
+
+        if (!checkBatterySettings()) return;
 
         if (checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION)
             != PackageManager.PERMISSION_GRANTED) {
@@ -196,7 +218,7 @@ public class MainActivity extends AppCompatActivity {
         }
 
         if (!getSystemService(LocationManager.class).isLocationEnabled()) {
-            toast("Turn on location");
+            toast("Turn on Location");
             startActivity(new Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS));
             return;
         }
@@ -211,15 +233,15 @@ public class MainActivity extends AppCompatActivity {
 
     private boolean isOnHomeWifi() {
         if (!getSystemService(LocationManager.class).isLocationEnabled()) {
-            return true;
+            return PrivateModule.isFailClosed();
         }
 
         MonitorService monitorService = MonitorService.monitorService;
-        if (monitorService == null) return true;
+        if (monitorService == null) return false;
 
         String ssid = monitorService.getLastSSID();
         if (ssid == null || ssid.equals(WifiManager.UNKNOWN_SSID)) {
-            return true;
+            return PrivateModule.isFailClosed();
         }
 
         return PrivateModule.isHomeWifi(ssid.replace("\"", ""));
@@ -233,7 +255,7 @@ public class MainActivity extends AppCompatActivity {
         }
 
         if (!getSystemService(LocationManager.class).isLocationEnabled()) {
-            toast("Turn on location");
+            toast("Turn on Location");
             startActivity(new Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS));
             return;
         }
@@ -269,7 +291,7 @@ public class MainActivity extends AppCompatActivity {
                 }
             }
         };
-        
+
         cm.registerNetworkCallback(request, callback, new Handler(Looper.getMainLooper()));
         // Cleanup if the callback never runs
         timeoutHandler.postDelayed(() -> {
@@ -322,6 +344,65 @@ public class MainActivity extends AppCompatActivity {
 
         toggleButton.setText(serviceEnabled ? "Stop service" : "Start service");
         dnsInput.setEnabled(!serviceEnabled);
+    }
+
+    private boolean checkBatterySettings() {
+        if (PrivateModule.shouldDisableBatterySaver() && !BatteryUtil.disableBatterySaver(this)) {
+            toast("Turn off battery saver");
+            return false;
+        }
+
+        if (BatteryUtil.isSuperPowerSaveEnabled(this)) {
+            toast("Turn off super power saving mode");
+            return false;
+        }
+
+        if (!BatteryUtil.isIgnoringBatteryOptimizations(this)) {
+            pendingBatterySetup = true;
+            toast("Disable battery optimization");
+            requestIgnoreBatteryOptimizations();
+            return false;
+        }
+
+        Boolean bgAllowed = BatteryUtil.isBackgroundActivityAllowed(this);
+        if (bgAllowed != null && !bgAllowed) {
+            toastAndOpenSettings("Background activity is restricted");
+            return false;
+        }
+
+        if (BatteryUtil.isSleepStandbyOptimizationEnabled(this)) {
+            toast("Disable sleep standby optimization");
+            return false;
+        }
+
+        if (!preferences.getBoolean("background_setup_shown", false)) {
+            preferences.edit().putBoolean("background_setup_shown", true).apply();
+            toastAndOpenSettings("Enable background activity and autostart");
+            return false;
+        }
+
+        return true;
+    }
+
+    private void requestIgnoreBatteryOptimizations() {
+        Intent intent = new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS);
+        intent.setData(Uri.parse("package:" + getPackageName()));
+        try {
+            startActivity(intent);
+        } catch (Exception e) {
+            openAppSettings();
+        }
+    }
+
+    private void openAppSettings() {
+        Intent intent = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+            Uri.fromParts("package", getPackageName(), null));
+        startActivity(intent);
+    }
+
+    private void toastAndOpenSettings(String text) {
+        Toast.makeText(this, text, Toast.LENGTH_LONG).show();
+        new Handler(Looper.getMainLooper()).postDelayed(this::openAppSettings, 1500);
     }
 
     private void toast(String text) {

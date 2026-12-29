@@ -19,7 +19,9 @@ I wanted Private DNS active everywhere except on a few Wi-Fi networks where it b
 - Custom DNS-over-TLS hostname
 - Foreground service with custom notification icon
 - Autostart after reboot
-- Reverts manual Private DNS changes
+- Revert manual Private DNS changes
+- Check battery optimization and background restrictions
+- Recheck Wi-Fi when Location is toggled
 - Dark/light theme toggle
 
 ## Tech stack
@@ -73,6 +75,9 @@ gradlew test || ./gradlew test
 
 > [!IMPORTANT]
 > Android hides the Wi-Fi name unless **Location** is switched on and the app has its permission set to **Allow all the time**. PrivateForge doesn't track you or run constant background checks so battery usage is minimal.
+
+> [!TIP]
+> When starting the service for the first time, the app will guide you to disable battery optimization and enable background activity and autostart. Android doesn't allow apps to change these settings programmatically, so make sure to enable them for reliable background operation.
 
 ## Credits
 
